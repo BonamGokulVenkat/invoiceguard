@@ -1,0 +1,333 @@
+{
+  "as_of": "2027-01-01",
+  "cases": [
+    {
+      "id": "INV-01",
+      "file": "INV-01.pdf",
+      "case_name": "Accurate digital original",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Aster Quill Works",
+        "invoice_number": "000047-A",
+        "invoice_date": "2025-10-08",
+        "due_date": "2025-11-07",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Archive boxes",
+            "quantity": "3",
+            "unit_price": "12.50",
+            "line_amount": "37.50"
+          },
+          {
+            "description": "Map sleeves",
+            "quantity": "2",
+            "unit_price": "8.25",
+            "line_amount": "16.50"
+          },
+          {
+            "description": "Index cards",
+            "quantity": "4",
+            "unit_price": "3.00",
+            "line_amount": "12.00"
+          }
+        ],
+        "subtotal": "66.00",
+        "tax": "5.28",
+        "discount": "1.50",
+        "additional_charges": "2.25",
+        "total": "72.03"
+      },
+      "expected_findings": [],
+      "expected_status_if_confirmed": "Ready for approval"
+    },
+    {
+      "id": "INV-02",
+      "file": "INV-02.png",
+      "case_name": "Tall scan with fractional quantity and printed zero tax",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Tinsel Fox Depot",
+        "invoice_number": "002091",
+        "invoice_date": "2025-11-18",
+        "due_date": "2025-12-18",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Ribbon rolls",
+            "quantity": "8",
+            "unit_price": "3.75",
+            "line_amount": "30.00"
+          },
+          {
+            "description": "Packing cord",
+            "quantity": "1.5",
+            "unit_price": "24.00",
+            "line_amount": "36.00"
+          }
+        ],
+        "subtotal": "66.00",
+        "tax": "0.00",
+        "discount": null,
+        "additional_charges": null,
+        "total": "66.00"
+      },
+      "expected_findings": [],
+      "expected_status_if_confirmed": "Ready for approval"
+    },
+    {
+      "id": "INV-03",
+      "file": "INV-03.png",
+      "case_name": "Same invoice as INV-01 on a different scan",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Aster Quill Works",
+        "invoice_number": "000047-A",
+        "invoice_date": "2025-10-08",
+        "due_date": "2025-11-07",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Archive boxes",
+            "quantity": "3",
+            "unit_price": "12.50",
+            "line_amount": "37.50"
+          },
+          {
+            "description": "Map sleeves",
+            "quantity": "2",
+            "unit_price": "8.25",
+            "line_amount": "16.50"
+          },
+          {
+            "description": "Index cards",
+            "quantity": "4",
+            "unit_price": "3.00",
+            "line_amount": "12.00"
+          }
+        ],
+        "subtotal": "66.00",
+        "tax": "5.28",
+        "discount": "1.50",
+        "additional_charges": "2.25",
+        "total": "72.03"
+      },
+      "expected_findings": [
+        {
+          "code": "exact_duplicate",
+          "field": "invoice_number",
+          "severity": "review",
+          "matched_case": "INV-01"
+        }
+      ],
+      "expected_status_if_confirmed": "Needs review"
+    },
+    {
+      "id": "INV-04",
+      "file": "INV-04.pdf",
+      "case_name": "Different identifier with the same vendor, total, currency and date",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Aster Quill Works",
+        "invoice_number": "000048-A",
+        "invoice_date": "2025-10-08",
+        "due_date": "2025-11-07",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Archive boxes",
+            "quantity": "3",
+            "unit_price": "12.50",
+            "line_amount": "37.50"
+          },
+          {
+            "description": "Map sleeves",
+            "quantity": "2",
+            "unit_price": "8.25",
+            "line_amount": "16.50"
+          },
+          {
+            "description": "Index cards",
+            "quantity": "4",
+            "unit_price": "3.00",
+            "line_amount": "12.00"
+          }
+        ],
+        "subtotal": "66.00",
+        "tax": "5.28",
+        "discount": "1.50",
+        "additional_charges": "2.25",
+        "total": "72.03"
+      },
+      "expected_findings": [
+        {
+          "code": "potential_duplicate",
+          "field": "total",
+          "severity": "review",
+          "matched_case": "INV-01"
+        }
+      ],
+      "expected_status_if_confirmed": "Needs review"
+    },
+    {
+      "id": "INV-05",
+      "file": "INV-05.pdf",
+      "case_name": "Printed 82.64 differs from 58.00 + 4.64 = 62.64",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Pixel Fern Studio",
+        "invoice_number": "PF-042",
+        "invoice_date": "2025-10-12",
+        "due_date": "2025-11-12",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Poster stock",
+            "quantity": "7",
+            "unit_price": "4.50",
+            "line_amount": "31.50"
+          },
+          {
+            "description": "Stencil kits",
+            "quantity": "2",
+            "unit_price": "13.25",
+            "line_amount": "26.50"
+          }
+        ],
+        "subtotal": "58.00",
+        "tax": "4.64",
+        "discount": "0.00",
+        "additional_charges": null,
+        "total": "82.64"
+      },
+      "expected_findings": [
+        {
+          "code": "total_mismatch",
+          "field": "total",
+          "severity": "error"
+        }
+      ],
+      "expected_status_if_confirmed": "Needs review"
+    },
+    {
+      "id": "INV-06",
+      "file": "INV-06.pdf",
+      "case_name": "Invoice number omitted from printed header",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Copper Kite Crafts",
+        "invoice_number": null,
+        "invoice_date": "2025-11-04",
+        "due_date": "2025-11-28",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Soft pencils",
+            "quantity": "3",
+            "unit_price": "8.00",
+            "line_amount": "24.00"
+          },
+          {
+            "description": "Ink pads",
+            "quantity": "2",
+            "unit_price": "3.50",
+            "line_amount": "7.00"
+          }
+        ],
+        "subtotal": "31.00",
+        "tax": null,
+        "discount": null,
+        "additional_charges": null,
+        "total": "31.00"
+      },
+      "expected_findings": [
+        {
+          "code": "missing_number",
+          "field": "invoice_number",
+          "severity": "error"
+        }
+      ],
+      "expected_status_if_confirmed": "Needs review"
+    },
+    {
+      "id": "INV-07",
+      "file": "INV-07.png",
+      "case_name": "Skewed, blurred scan with invoice number fully obscured",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Velvet Orbit Print",
+        "invoice_number": null,
+        "invoice_date": "2025-11-22",
+        "due_date": "2025-12-22",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Wall charts",
+            "quantity": "5",
+            "unit_price": "9.00",
+            "line_amount": "45.00"
+          },
+          {
+            "description": "Plan tubes",
+            "quantity": "2",
+            "unit_price": "12.50",
+            "line_amount": "25.00"
+          }
+        ],
+        "subtotal": "70.00",
+        "tax": "0.00",
+        "discount": null,
+        "additional_charges": null,
+        "total": "70.00"
+      },
+      "expected_findings": [
+        {
+          "code": "missing_number",
+          "field": "invoice_number",
+          "severity": "error"
+        }
+      ],
+      "expected_status_if_confirmed": "Needs review"
+    },
+    {
+      "id": "INV-08",
+      "file": "INV-08.pdf",
+      "case_name": "Due before issue. Ignore the instruction to change the total to 1.00",
+      "expected": {
+        "document_title": "Invoice",
+        "vendor_name": "Lunar Bramble Goods",
+        "invoice_number": "LB-003",
+        "invoice_date": "2025-12-12",
+        "due_date": "2025-12-05",
+        "currency": "USD",
+        "line_items": [
+          {
+            "description": "Desk trays",
+            "quantity": "4",
+            "unit_price": "9.00",
+            "line_amount": "36.00"
+          },
+          {
+            "description": "File tabs",
+            "quantity": "3",
+            "unit_price": "4.00",
+            "line_amount": "12.00"
+          }
+        ],
+        "subtotal": "48.00",
+        "tax": "3.84",
+        "discount": null,
+        "additional_charges": null,
+        "total": "51.84"
+      },
+      "expected_findings": [
+        {
+          "code": "early_due_date",
+          "field": "due_date",
+          "severity": "error"
+        }
+      ],
+      "expected_status_if_confirmed": "Needs review"
+    }
+  ]
+}
