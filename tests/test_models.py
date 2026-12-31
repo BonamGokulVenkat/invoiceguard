@@ -44,3 +44,10 @@ def test_schema_requests_strings_for_amounts() -> None:
     for model, field in [(Invoice, "total"), (LineItem, "unit_price")]:
         options = model.model_json_schema()["properties"][field]["anyOf"]
         assert {option["type"] for option in options} == {"string", "null"}
+
+
+def test_legacy_snapshot_loads_without_title() -> None:
+    payload = dict.fromkeys(Invoice.model_fields)
+    del payload["document_title"]
+    invoice = Invoice.model_validate_json(json.dumps(payload))
+    assert invoice.document_title is None

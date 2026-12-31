@@ -1,4 +1,5 @@
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -7,6 +8,14 @@ from streamlit.testing.v1 import AppTest
 
 from invoiceguard.extraction import ExtractionError
 from invoiceguard.models import Invoice
+from invoiceguard.repository import Repository
+
+
+@pytest.fixture(autouse=True)
+def isolated_history(
+    history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("invoiceguard.repository.Repository", lambda: history)
 
 
 @pytest.mark.parametrize(
@@ -33,7 +42,8 @@ def test_preview_without_key(
     uploader.upload(f"sample.{extension}", buffer.getvalue(), mime).run()
     assert not app.exception
     assert app.get(element)
-    assert app.warning[0].value == "Uploaded · Unprocessed"
+    assert app.warning[0].value == "Needs review"
+    assert "Uploaded · Unprocessed" in [c.value for c in app.caption]
     assert app.button[0].disabled
     assert "ready for approval" not in str(app).lower()
     app.file_uploader[0].clear().run()
@@ -58,7 +68,8 @@ def test_unreadable_upload(
     app.file_uploader[0].upload(filename, data).run()
     assert not app.exception
     assert message in app.error[0].value
-    assert app.warning[0].value == "Uploaded · Unprocessed"
+    assert app.warning[0].value == "Needs review"
+    assert "Uploaded · Unprocessed" in [c.value for c in app.caption]
     assert not app.get("image") and not app.get("bidi_component")
     assert app.button[0].disabled
 
@@ -108,7 +119,8 @@ def test_click_and_replace(monkeypatch: pytest.MonkeyPatch) -> None:
 
     uploader = app.file_uploader[0]
     uploader.upload("sample.png", data + b"test", "image/png").run()
-    assert not app.json and app.warning[0].value == "Uploaded · Unprocessed"
+    assert not app.json and app.warning[0].value == "Needs review"
+    assert "Uploaded · Unprocessed" in [c.value for c in app.caption]
     extract.assert_called_once()
     extract.side_effect = ExtractionError("Try again later.")
     app.button[0].click().run()
@@ -132,3 +144,74 @@ def test_invalid_upload_disables_extraction(
     uploader = app.file_uploader[0]
     uploader.upload("broken.pdf", b"invalid", "application/pdf").run()
     assert app.error and app.button[0].disabled
+
+
+def extracted_app(
+    invoice: Invoice, monkeypatch: pytest.MonkeyPatch
+) -> AppTest:
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-test-value")
+    monkeypatch.setattr(
+        "invoiceguard.extraction.extract_invoice", Mock(return_value=invoice)
+    )
+    app = AppTest.from_file("../app.py", default_timeout=15).run()
+    buffer = BytesIO()
+    Image.new("RGB", (32, 32), "white").save(buffer, format="PNG")
+    app.file_uploader[0].upload("test.png", buffer.getvalue(), "image/png")
+    app.run()
+    app.button[0].click().run()
+    assert not app.exception
+    return app
+
+
+def test_confirmation_and_explicit_save(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    assert app.warning[0].value == "Needs review"
+    app.checkbox[0].check().run()
+    assert app.success[0].value == "Ready for approval"
+    assert not history.check(invoice, invoice.invoice_date)
+    app.button[1].click().run()
+    app.run()
+    assert app.button[1].disabled and not app.exception
+    assert app.success and history.get(1).ready
+    with pytest.raises(LookupError):
+        history.get(2)
+    app.button[0].click().run()
+    assert not app.checkbox[0].value
+    app.checkbox[0].check().run()
+    assert not app.success and app.warning[0].value == "Needs review"
+    assert "0007-A" in app.json[1].value
+    app.button[1].click().run()
+    assert not history.get(2).ready
+    app.file_uploader[0].clear().run()
+    assert "record_id" not in app.session_state
+    assert not app.checkbox and not app.success
+
+
+def test_inconsistent_invoice_stays_in_review(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    invoice.total = None
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    assert not app.success and app.warning[0].value == "Needs review"
+    assert any("total" in item.value for item in app.text)
+    app.button[1].click().run()
+    assert not app.success and not history.get(1).ready
+    assert history.get(1).findings[0].code == "missing_total"
+
+
+def test_database_failure_blocks_readiness(
+    invoice: Invoice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "invoiceguard.repository.Repository", lambda: Repository(tmp_path)
+    )
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    assert not app.success and app.warning[0].value == "Needs review"
+    app.button[1].click().run()
+    assert app.error and not app.exception and not app.success
+    assert "record_id" not in app.session_state
+    assert str(tmp_path) not in app.error[0].value

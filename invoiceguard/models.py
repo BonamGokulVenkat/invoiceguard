@@ -5,7 +5,13 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, WithJsonSchema
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    PlainSerializer,
+    WithJsonSchema,
+)
 
 
 def _decimal_string(value: object) -> Decimal:
@@ -20,6 +26,7 @@ def _decimal_string(value: object) -> Decimal:
 Amount = Annotated[
     Decimal,
     BeforeValidator(_decimal_string),
+    PlainSerializer(lambda value: format(value, "f"), when_used="json"),
     WithJsonSchema({"type": "string", "description": "Plain decimal string"}),
 ]
 
@@ -36,6 +43,7 @@ class LineItem(BaseModel):
 class Invoice(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    document_title: str | None = None
     vendor_name: str | None
     invoice_number: str | None
     invoice_date: date | None

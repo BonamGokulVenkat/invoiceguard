@@ -1,5 +1,7 @@
 """Preview and extract one synthetic invoice per session at a time."""
 
+import sqlite3
+from datetime import datetime, timezone
 from io import BytesIO
 
 import streamlit as st
@@ -8,6 +10,12 @@ from PIL import Image
 from invoiceguard.config import gemini_api_key
 from invoiceguard.extraction import ExtractionError, extract_invoice
 from invoiceguard.models import Invoice
+from invoiceguard.repository import Repository
+from invoiceguard.validation import (
+    Finding,
+    ready_for_approval,
+    validate_invoice,
+)
 
 
 def document_mime(filename: str, data: bytes) -> str | None:
@@ -37,13 +45,58 @@ def document_mime(filename: str, data: bytes) -> str | None:
 
 
 def clear_result() -> None:
-    st.session_state.pop("result", None)
+    for key in ("result", "compared", "record_id"):
+        st.session_state.pop(key, None)
+
+
+def show_review(invoice: Invoice) -> None:
+    st.json(invoice.model_dump(mode="json"))
+    st.caption(
+        "Reconciliation uses zero for missing tax, additional charges and "
+        "discount only. Check every blank against the original."
+    )
+    confirmed = st.checkbox(
+        "I compared all fields with the original document.", key="compared"
+    )
+    record_id = st.session_state.get("record_id")
+    save = st.button("Save to review history", disabled=record_id is not None)
+    history = Repository()
+    today = datetime.now(timezone.utc).date()
+    try:
+        history.initialize()
+        if save and record_id is None:
+            saved = history.save(invoice, invoice, confirmed)
+            st.session_state.record_id = saved.record_id
+            st.rerun()
+        findings = history.check(invoice, today, record_id)
+    except (sqlite3.Error, ValueError):
+        findings = validate_invoice(invoice, today)
+        findings.append(Finding(
+            code="history_unavailable", severity="error", field="history",
+            message="History check failed. Verify database access and retry.",
+        ))
+        st.error("History save failed." if save else "History unavailable.")
+
+    if record_id is not None:
+        st.caption(f"Saved review #{record_id}.")
+    if ready_for_approval(findings, confirmed):
+        st.success("Ready for approval")
+    else:
+        st.warning("Needs review")
+        if not confirmed:
+            st.caption("Compare the fields and confirm above.")
+    for finding in findings:
+        st.text(f"{finding.severity.upper()} · {finding.field}")
+        st.text(finding.message)
+        if finding.match:
+            st.json(finding.match.model_dump(mode="json"))
 
 
 def main() -> None:
     st.set_page_config(page_title="InvoiceGuard", page_icon="📄")
     st.caption("ACCOUNTS PAYABLE  /  DOCUMENT INTAKE")
     st.title("InvoiceGuard")
+    st.caption("Review status does not authorize or execute payment.")
     st.write("Upload one synthetic invoice to preview it. Use test data only.")
     configured = bool(gemini_api_key())
     if not configured:
@@ -85,11 +138,10 @@ def main() -> None:
         st.subheader("Extracted fields")
         result: Invoice | None = st.session_state.get("result")
         if result is None:
-            st.warning("Uploaded · Unprocessed")
-        else:
             st.warning("Needs review")
-            st.caption("Compare each field with the original before review.")
-            st.json(result.model_dump(mode="json"))
+            st.caption("Uploaded · Unprocessed")
+        else:
+            show_review(result)
 
 
 if __name__ == "__main__":
