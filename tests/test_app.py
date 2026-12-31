@@ -1,8 +1,12 @@
 from io import BytesIO
+from unittest.mock import Mock
 
 import pytest
 from PIL import Image, ImageDraw
 from streamlit.testing.v1 import AppTest
+
+from invoiceguard.extraction import ExtractionError
+from invoiceguard.models import Invoice
 
 
 @pytest.mark.parametrize(
@@ -79,3 +83,52 @@ def test_configured_key_stays_private(
     assert not app.exception and not app.info
     assert app.button[0].disabled
     assert dummy not in str(app) + caplog.text
+
+
+def test_click_and_replace(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-test-value")
+    result = Invoice.model_validate(
+        {**dict.fromkeys(Invoice.model_fields), "invoice_number": "0001"}
+    )
+    extract = Mock(return_value=result)
+    monkeypatch.setattr("invoiceguard.extraction.extract_invoice", extract)
+    app = AppTest.from_file("../app.py", default_timeout=15).run()
+    buffer = BytesIO()
+    Image.new("RGB", (32, 32), "white").save(buffer, format="PNG")
+    data = buffer.getvalue()
+    app.file_uploader[0].upload("sample.png", data, "image/png").run()
+    assert not app.button[0].disabled
+    extract.assert_not_called()
+    app.button[0].click().run()
+    app.run()
+    extract.assert_called_once_with(data, "image/png")
+    assert not app.exception and app.get("image")
+    assert app.warning[0].value == "Needs review"
+    assert "0001" in app.json[0].value
+
+    uploader = app.file_uploader[0]
+    uploader.upload("sample.png", data + b"test", "image/png").run()
+    assert not app.json and app.warning[0].value == "Uploaded · Unprocessed"
+    extract.assert_called_once()
+    extract.side_effect = ExtractionError("Try again later.")
+    app.button[0].click().run()
+    assert not app.exception and app.error[0].value == "Try again later."
+    assert not app.json and app.get("image")
+    assert extract.call_count == 2
+
+    extract.side_effect = None
+    app.button[0].click().run()
+    assert app.json
+    app.file_uploader[0].clear().run()
+    assert not app.json and not app.warning
+    assert app.button[0].disabled and extract.call_count == 3
+
+
+def test_invalid_upload_disables_extraction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-test-value")
+    app = AppTest.from_file("../app.py", default_timeout=15).run()
+    uploader = app.file_uploader[0]
+    uploader.upload("broken.pdf", b"invalid", "application/pdf").run()
+    assert app.error and app.button[0].disabled
