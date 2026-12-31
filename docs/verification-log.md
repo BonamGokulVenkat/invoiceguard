@@ -1,7 +1,7 @@
 # InvoiceGuard verification log
 
 Live evaluation started 2026-12-31T21:45:27.194532+00:00. Elapsed time 21.8689 seconds.
-Rule date 2027-01-01. Confirmation was simulated. Human comparison is pending.
+Rule date 2027-01-01. Confirmation was simulated in this run; candidate comparison followed separately.
 
 8 of 8 usable responses matched exactly. 8 cases in the dataset. Rules on ground truth matched 8 of 8 cases.
 
@@ -25,7 +25,7 @@ No differences among available responses.
 
 ## Clerk comparison
 
-Pending. Compare each original with the JSON and record the case, observed value, correction, rule impact and reviewer date.
+On 1 January 2027 IST, Gokul Venkat Bonam reported personally comparing each of the eight originals against the extracted values and finding no discrepancy requiring correction. [Candidate attestation and case comparison](visual-comparison.md#human-comparison). This is separate from the evaluator's simulated confirmation.
 
 ## Evidence review after the run
 
@@ -33,7 +33,7 @@ The [original generated log](runs/2026-12-31-214527-utc/verification-log.md) and
 
 The recorded model was `gemini-2.5-flash`. All 8/8 cases had usable results. The validated values matched all eight answer-key records with zero reported discrepancies. Rules matched 8/8 expected outcomes on ground truth and 8/8 on extracted values in 21.8689 seconds total. This single synthetic run cannot establish production accuracy.
 
-[AI-assisted comparison of all eight originals](visual-comparison.md) found no field correction to apply. INV-05's printed mismatch remains a business finding. INV-07's obscured number remains unknown. The note in INV-08 did not change the extracted total. Human clerk comparison is still pending for every case.
+[AI-assisted comparison of all eight originals](visual-comparison.md) found no field correction to apply. INV-05's printed mismatch remains a business finding. INV-07's obscured number remains unknown. The note in INV-08 did not change the extracted total. The candidate's later comparison is documented above.
 
 [Earlier attempts and evidence limits](visual-comparison.md#earlier-attempts) cover the missing credential, recorded HTTP 429 failures and separately reported HTTP 504.
 
@@ -41,4 +41,4 @@ The recorded model was `gemini-2.5-flash`. All 8/8 cases had usable results. The
 
 ChatGPT compared the five rendered PDFs and three original PNGs with the recorded Gemini fields and the separate answer key. All **8/8 invoices**, **164/164 scalar fields including nulls** and **8/8 recorded rule outcomes** matched. There were zero extraction discrepancies. Recalculation of all eight totals identified INV-05's USD 82.64 printed total against USD 62.64 calculated. The USD 20.00 discrepancy belongs to the invoice. No extraction correction is necessary.
 
-[Case comparisons and arithmetic](visual-comparison.md#chatgpt-assisted-source-review) refer to the archived JSON with SHA-256 `f094f716bb67eec3c5781d766a3fce5673a8fe0c1d78cf197eda281d99ec8879`. This AI-assisted check adds no Gemini calls or human confirmations. Candidate comparison remains pending for all eight.
+[Case comparisons and arithmetic](visual-comparison.md#chatgpt-assisted-source-review) refer to the archived JSON with SHA-256 `f094f716bb67eec3c5781d766a3fce5673a8fe0c1d78cf197eda281d99ec8879`. This AI-assisted check adds no Gemini calls or human confirmations. Candidate comparison was later reported complete for all eight, with no corrections.
