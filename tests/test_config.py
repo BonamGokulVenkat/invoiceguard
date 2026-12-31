@@ -1,6 +1,15 @@
 import pytest
 
-from invoiceguard.config import gemini_api_key
+from invoiceguard.config import gemini_api_key, gemini_model
+
+
+def test_model_selection(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    assert gemini_model() == "gemini-2.5-flash"
+    monkeypatch.setenv("GEMINI_MODEL", "   ")
+    assert gemini_model() == "gemini-2.5-flash"
+    monkeypatch.setenv("GEMINI_MODEL", "  synthetic-test-flash  ")
+    assert gemini_model() == "synthetic-test-flash"
 
 
 def test_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:

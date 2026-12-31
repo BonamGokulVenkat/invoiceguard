@@ -38,7 +38,7 @@ export GEMINI_API_KEY
 ./.venv/Scripts/python.exe -m streamlit run app.py --server.address localhost
 ```
 
-The configured default is `gemini-3.6-flash`. Set `GEMINI_MODEL` before starting the app to select an accessible model supporting PDFs, images and structured JSON. Check project access and quota. Each explicit extraction sends the original file to Google and can incur charges. The CLI reads environment variables directly. Streamlit also exposes top-level secrets to the app. Clear the session credential with `unset GEMINI_API_KEY` when finished.
+The configured default is `gemini-2.5-flash`. Set `GEMINI_MODEL` before starting the app to select an accessible model supporting PDFs, images and structured JSON. Check project access and quota. Each explicit extraction sends the original file to Google and can incur charges. The CLI reads environment variables directly. Streamlit also exposes top-level secrets to the app. Clear the session credential with `unset GEMINI_API_KEY` when finished.
 
 **Try the workflow.** Upload [INV-01](samples/invoices/INV-01.pdf), choose **Extract with AI** and check the vendor, number, dates, totals and lines against the preview. For tall scans, switch from **Fit page** to **Fit width**. Preserve leading zeros and use plain decimal text. Inspect **Technical details** for original and reviewed values. Every edit clears confirmation. Invalid dates or amounts stay visible and block saving.
 
@@ -50,7 +50,7 @@ Hosted SQLite can be shared across users and disappear on restart or redeploymen
 
 ## How I checked it works
 
-I reran the full suite on Windows with Python 3.13.7. **120 tests passed**. The tests use mocked Gemini responses, Streamlit AppTest and temporary SQLite databases. The separate offline evaluator matched **8/8 expected findings and simulated review outcomes** using the [answer key](samples/expected.json). It checks INV-01 against empty history, then stages only the known-correct INV-01 for the remaining comparisons.
+I reran the full suite on Windows with Python 3.13.7. **121 tests passed**. The tests use mocked Gemini responses, Streamlit AppTest and temporary SQLite databases. The separate offline evaluator matched **8/8 expected findings and simulated review outcomes** using the [answer key](samples/expected.json). It checks INV-01 against empty history, then stages only the known-correct INV-01 for the remaining comparisons.
 
 ```bash
 ./.venv/Scripts/python.exe -m pip check
@@ -67,13 +67,17 @@ To regenerate the samples, install the generation-only dependency and run
 ./.venv/Scripts/python.exe -m scripts.generate_samples
 ```
 
-**Latest live evaluation** — The run starting at 20:38 UTC on 31 December 2026 hit **HTTP 429** on INV-01. The [API error handler](invoiceguard/extraction.py) maps that response to the quota or rate-limit category. The runner blocked the remaining seven cases. With **zero successful extractions**, accuracy is unmeasured. The evidence cannot distinguish a short-term rate limit from quota exhaustion.
+**Recorded live result** — On 31 December 2026 at 21:45:27 UTC, `gemini-2.5-flash` returned **8/8 usable extractions in 21.8689 seconds**. All eight validated invoices matched the separately authored answer key exactly, including line order, decimal text and nulls. The runner reported **zero field discrepancies**. Findings and simulated review outcomes matched in **8/8 cases on ground truth** and **8/8 on the extracted values**.
+
+The run covered eight synthetic documents, including repeated invoice data. Confirmation was simulated. The [Codex visual inspection](docs/visual-comparison.md) and a [separate ChatGPT-assisted source review](docs/visual-comparison.md#chatgpt-assisted-source-review) examined the same recorded outputs. On 1 January 2027 IST, ChatGPT compared the originals, JSON and answer key. All 164 scalar fields including nulls matched. It recalculated all eight totals and confirmed the printed discrepancy on INV-05. No extraction correction was needed. **Human clerk verification is pending.** This small run cannot establish production accuracy.
+
+[Original run JSON](docs/runs/2026-12-31-214527-utc/verification-results.json) · [Original run log](docs/runs/2026-12-31-214527-utc/verification-log.md) · [Verification history and limitations](docs/verification-log.md)
 
 Earlier manual live smoke tests were separate from this eight-document run. I excluded them from the results because I could not verify field-by-field comparisons for them.
 
-[Verification log](docs/verification-log.md) · [Latest JSON evidence](docs/verification-results.json) · [Previous attempt](docs/runs/2026-12-31-202936-utc/verification-log.md)
+The [run history](docs/visual-comparison.md#earlier-attempts) distinguishes missing credentials, HTTP 429 and the separately reported HTTP 504. I have no verified root cause for the service errors.
 
-When quota is available, archive both current reports first. The following optional command replaces them and sends the samples to Gemini. Compare each returned field and line with the source before recording actual errors. Confirmation in this runner is simulated.
+The offline command above checks rules locally. The optional command below sends files to Gemini and replaces the two working reports in `docs/`. Archive those reports before another run. The timestamped evidence above is separate.
 
 ```bash
 ./.venv/Scripts/python.exe -m scripts.evaluate_invoices --live
@@ -89,7 +93,7 @@ I used Codex for implementation, test design, troubleshooting and documentation.
 
 ## What I'd do next with more time
 
-1. Complete the eight live comparisons. Record each observed error, the clerk's correction and whether it changed a finding.
+1. Have a clerk compare all eight originals with the stored values. Then test unfamiliar layouts, handwriting and multi-page invoices. Record genuine extraction mistakes and any change in findings.
 2. Confirm the council's rounding and reissue policies. Test them against supplier IDs and the actual ledger interface.
 3. Agree on retention and external processing before introducing real data. Add authenticated access, durable storage and a versioned review trail.
 

@@ -22,7 +22,9 @@ PDF / PNG / JPEG ──► app.py ──► local preview and original download
                                 SQLite transaction
 ```
 
-**Input and extraction.** The app limits uploads to 10 MB. Pillow checks the image format and caps images at 20 megapixels. PDF screening checks the header and end marker. A damaged file can still pass. The 610-pixel preview uses a display copy for image fitting. Download and extraction use the original bytes.
+**Input and extraction.** The default model is `gemini-2.5-flash`. A nonblank `GEMINI_MODEL` environment variable or top-level Streamlit secret overrides it. Changing the model requires fresh verification for any new performance claims.
+
+The app limits uploads to 10 MB. Pillow checks the image format and caps images at 20 megapixels. PDF screening checks the header and end marker. A damaged file can still pass. The 610-pixel preview uses a display copy for image fitting. Download and extraction use the original bytes.
 
 The SDK sends the document inline with an explicit JSON schema. The system instruction treats the document as untrusted and asks for visible values only. The client allows one attempt per click with a 60-second timeout. The app maps quota, connection, permission and malformed-response errors to clerk messages. Pydantic checks types and structure. A plausible but incorrect value can still pass.
 

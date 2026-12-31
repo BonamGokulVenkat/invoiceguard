@@ -2,7 +2,7 @@
 
 import os
 
-DEFAULT_MODEL = "gemini-3.6-flash"
+DEFAULT_MODEL = "gemini-2.5-flash"
 
 
 def gemini_api_key() -> str | None:

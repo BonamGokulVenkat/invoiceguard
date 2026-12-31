@@ -17,7 +17,13 @@ Python checks required fields, dates, arithmetic and saved records. The clerk mu
 
 ## Evidence and disclosure
 
-The [latest evaluation](verification-log.md) produced zero usable extractions after a quota or rate-limit error. The take-home's requested examples of actual extraction mistakes still require successful responses and review against the source documents. Earlier manual smoke tests are separate and excluded from this evaluation.
+The [archived live run](runs/2026-12-31-214527-utc/verification-results.json) used `gemini-2.5-flash` for eight synthetic invoices. All eight usable outputs matched the expected data. The rules matched all eight expected results on both inputs. Total elapsed time was 21.8689 seconds. Confirmation was simulated and the human comparison remains pending.
+
+Codex rendered five PDFs and inspected three PNGs against the recorded actual values. The [AI-assisted case notes](visual-comparison.md) identify the incorrect printed total, obscured identifier and misleading instruction. There were zero reported field discrepancies in this small run. These results provide no production accuracy estimate. Earlier smoke tests are excluded.
+
+**Separate ChatGPT-assisted review, 1 January 2027 IST.** ChatGPT visually inspected five rendered PDFs and three PNG originals against Gemini’s archived values and the separate answer key. It checked 164 scalar fields including nulls and recalculated eight totals. All eight invoices matched exactly, all 164 fields agreed and all eight recorded rule outcomes matched. No extraction corrections were necessary. INV-05 faithfully reproduced the USD 82.64 printed total even though the arithmetic gives USD 62.64.
+
+The [source review](visual-comparison.md#chatgpt-assisted-source-review) and the earlier Codex inspection both used the same successful run. Confirmation was simulated. Human verification by the candidate is pending.
 
 - **Relevant AI transcripts** — [TODO: insert verified share links or redacted transcript excerpts covering design, extraction, tests and corrections.]
 - **Actual hours spent** — [TODO: enter verified total hours and the basis for the estimate.]
