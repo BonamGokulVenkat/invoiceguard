@@ -3,11 +3,16 @@
 from io import BytesIO
 
 import streamlit as st
-from PIL import Image
+from PIL import Image, ImageOps
 
 from invoiceguard.config import gemini_api_key
 from invoiceguard.extraction import ExtractionError, extract_invoice
-from invoiceguard.workspace import clear_result, show_history, show_review
+from invoiceguard.workspace import (
+    PANEL_HEIGHT,
+    clear_result,
+    show_history,
+    show_review,
+)
 
 
 def document_mime(filename: str, data: bytes) -> str | None:
@@ -34,6 +39,22 @@ def document_mime(filename: str, data: bytes) -> str | None:
         st.error("Choose a readable PNG or JPEG with a matching extension.")
         return None
     return f"image/{image_format.lower()}"
+
+
+def image_preview(data: bytes, fit_page: bool) -> None:
+    """Resize only the display copy. Streamlit caps content at column width."""
+    with Image.open(BytesIO(data)) as image:
+        ImageOps.exif_transpose(image, in_place=True)
+        if fit_page:
+            # Leave room inside the panel for the native border and padding.
+            image.thumbnail((image.width, PANEL_HEIGHT - 40))
+        with st.container(
+            height=PANEL_HEIGHT,
+            horizontal_alignment="center",
+            vertical_alignment="center" if fit_page else "top",
+            key="page_preview" if fit_page else "width_preview",
+        ):
+            st.image(image, width="content", alt="Uploaded invoice image")
 
 
 def review_document() -> None:
@@ -78,10 +99,10 @@ def review_document() -> None:
                     state.result = invoice
                     st.rerun()
         if dirty:
-            st.caption("Save or discard changes to switch documents.")
             st.button(
                 "Discard unsaved review", key="discard",
                 on_click=clear_result, type="tertiary",
+                help="Save or discard changes to switch documents.",
             )
         else:
             st.caption("Extraction sends this file to Google Gemini.")
@@ -89,25 +110,40 @@ def review_document() -> None:
     if upload is None:
         return
 
-    preview, details = st.columns([5, 6], gap="large")
-    with preview:
+    fit = "Fit page"
+    controls, summary = st.columns([5, 6], gap="large")
+    with controls:
         st.subheader("Original document")
         if mime:
-            st.download_button(
-                "Download original", data=data, file_name=upload.name,
-                mime=mime, on_click="ignore", icon=":material/download:",
-            )
-            if mime == "application/pdf":
-                st.pdf(data, height=790, alt="Uploaded invoice PDF")
-            else:
-                st.image(data, width="stretch", alt="Uploaded invoice image")
-    with details:
+            with st.container(horizontal=True, vertical_alignment="center"):
+                if mime.startswith("image/"):
+                    fit = st.segmented_control(
+                        "Image size", ["Fit page", "Fit width"],
+                        default="Fit page", required=True,
+                        label_visibility="collapsed",
+                        key=f"fit_{upload.file_id}",
+                    )
+                st.download_button(
+                    "Download original", data=data, file_name=upload.name,
+                    mime=mime, on_click="ignore", icon=":material/download:",
+                )
+    with summary:
         st.subheader("Invoice details")
+        status = st.container(horizontal=True, vertical_alignment="center")
         if "result" not in state:
-            st.warning("Needs review")
-            st.caption("Uploaded · Unprocessed")
-        else:
-            show_review(state.result)
+            status.warning("Needs review")
+            status.caption("Uploaded · Unprocessed")
+
+    preview, details = st.columns([5, 6], gap="large")
+    with preview:
+        if mime == "application/pdf":
+            # The PDF viewer handles page scrolling and zoom itself.
+            st.pdf(data, height=PANEL_HEIGHT, alt="Uploaded invoice PDF")
+        elif mime:
+            image_preview(data, fit == "Fit page")
+    with details:
+        if "result" in state:
+            show_review(state.result, status)
 
 
 def main() -> None:
