@@ -1,7 +1,5 @@
-"""Preview and extract one synthetic invoice per session at a time."""
+"""InvoiceGuard accounts payable workspace."""
 
-import sqlite3
-from datetime import datetime, timezone
 from io import BytesIO
 
 import streamlit as st
@@ -9,13 +7,7 @@ from PIL import Image
 
 from invoiceguard.config import gemini_api_key
 from invoiceguard.extraction import ExtractionError, extract_invoice
-from invoiceguard.models import Invoice
-from invoiceguard.repository import Repository
-from invoiceguard.validation import (
-    Finding,
-    ready_for_approval,
-    validate_invoice,
-)
+from invoiceguard.workspace import clear_result, show_history, show_review
 
 
 def document_mime(filename: str, data: bytes) -> str | None:
@@ -44,60 +36,8 @@ def document_mime(filename: str, data: bytes) -> str | None:
     return f"image/{image_format.lower()}"
 
 
-def clear_result() -> None:
-    for key in ("result", "compared", "record_id"):
-        st.session_state.pop(key, None)
-
-
-def show_review(invoice: Invoice) -> None:
-    st.json(invoice.model_dump(mode="json"))
-    st.caption(
-        "Reconciliation uses zero for missing tax, additional charges and "
-        "discount only. Check every blank against the original."
-    )
-    confirmed = st.checkbox(
-        "I compared all fields with the original document.", key="compared"
-    )
-    record_id = st.session_state.get("record_id")
-    save = st.button("Save to review history", disabled=record_id is not None)
-    history = Repository()
-    today = datetime.now(timezone.utc).date()
-    try:
-        history.initialize()
-        if save and record_id is None:
-            saved = history.save(invoice, invoice, confirmed)
-            st.session_state.record_id = saved.record_id
-            st.rerun()
-        findings = history.check(invoice, today, record_id)
-    except (sqlite3.Error, ValueError):
-        findings = validate_invoice(invoice, today)
-        findings.append(Finding(
-            code="history_unavailable", severity="error", field="history",
-            message="History check failed. Verify database access and retry.",
-        ))
-        st.error("History save failed." if save else "History unavailable.")
-
-    if record_id is not None:
-        st.caption(f"Saved review #{record_id}.")
-    if ready_for_approval(findings, confirmed):
-        st.success("Ready for approval")
-    else:
-        st.warning("Needs review")
-        if not confirmed:
-            st.caption("Compare the fields and confirm above.")
-    for finding in findings:
-        st.text(f"{finding.severity.upper()} · {finding.field}")
-        st.text(finding.message)
-        if finding.match:
-            st.json(finding.match.model_dump(mode="json"))
-
-
-def main() -> None:
-    st.set_page_config(page_title="InvoiceGuard", page_icon="📄")
-    st.caption("ACCOUNTS PAYABLE  /  DOCUMENT INTAKE")
-    st.title("InvoiceGuard")
-    st.caption("Review status does not authorize or execute payment.")
-    st.write("Upload one synthetic invoice to preview it. Use test data only.")
+def review_document() -> None:
+    state = st.session_state
     configured = bool(gemini_api_key())
     if not configured:
         st.info(
@@ -105,43 +45,86 @@ def main() -> None:
             "AI extraction is disabled."
         )
 
-    with st.container(border=True):
+    dirty = state.get("dirty", False)
+    selector, action = st.columns([3, 1], vertical_alignment="center")
+    with selector:
         upload = st.file_uploader(
-            "Invoice",
+            "Synthetic invoice",
             type=["pdf", "png", "jpg", "jpeg"],
             max_upload_size=10,
             on_change=clear_result,
+            disabled=dirty,
+            label_visibility="collapsed",
         )
         data = upload.getvalue() if upload is not None else b""
-        mime = document_mime(upload.name, data) if upload is not None else None
-        st.caption("Extraction sends the selected file to Google Gemini.")
-        if st.button("Extract with AI", disabled=not configured or not mime):
-            clear_result()
-            if mime:
-                with st.spinner("Extracting invoice fields…"):
-                    try:
-                        st.session_state.result = extract_invoice(data, mime)
-                    except ExtractionError as exc:
-                        st.error(str(exc))
+        mime = document_mime(upload.name, data) if upload else None
+    with action:
+        label = "Extract with AI"
+        if "record_id" in state:
+            label = "Extract as new review"
+        elif "result" in state:
+            label = "Re-extract with AI"
+        if st.button(
+            label, key="extract", type="primary", width="stretch",
+            disabled=not configured or not mime or dirty,
+        ) and mime and not dirty:
+            with st.spinner("Extracting invoice fields…"):
+                try:
+                    invoice = extract_invoice(data, mime)
+                except ExtractionError as exc:
+                    st.error(str(exc))
+                else:
+                    clear_result()
+                    state.result = invoice
+                    st.rerun()
+        if dirty:
+            st.caption("Save or discard changes to switch documents.")
+            st.button(
+                "Discard unsaved review", key="discard",
+                on_click=clear_result, type="tertiary",
+            )
+        else:
+            st.caption("Extraction sends this file to Google Gemini.")
 
     if upload is None:
         return
 
-    preview, details = st.columns(2)
+    preview, details = st.columns([5, 6], gap="large")
     with preview:
-        st.subheader("Document preview")
-        if mime == "application/pdf":
-            st.pdf(data, height=620)
-        elif mime:
-            st.image(data)
+        st.subheader("Original document")
+        if mime:
+            st.download_button(
+                "Download original", data=data, file_name=upload.name,
+                mime=mime, on_click="ignore", icon=":material/download:",
+            )
+            if mime == "application/pdf":
+                st.pdf(data, height=790, alt="Uploaded invoice PDF")
+            else:
+                st.image(data, width="stretch", alt="Uploaded invoice image")
     with details:
-        st.subheader("Extracted fields")
-        result: Invoice | None = st.session_state.get("result")
-        if result is None:
+        st.subheader("Invoice details")
+        if "result" not in state:
             st.warning("Needs review")
             st.caption("Uploaded · Unprocessed")
         else:
-            show_review(result)
+            show_review(state.result)
+
+
+def main() -> None:
+    st.set_page_config(page_title="InvoiceGuard", layout="wide")
+    st.title("InvoiceGuard")
+    st.caption(
+        "Accounts payable   /   Synthetic documents only. "
+        "This tool does not authorize or execute payment."
+    )
+    review, history = st.tabs(
+        ["Invoice Review", "Review History"], key="section", on_change="rerun"
+    )
+    with review:
+        review_document()
+    with history:
+        if history.open:
+            show_history()
 
 
 if __name__ == "__main__":

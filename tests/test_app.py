@@ -171,9 +171,9 @@ def test_confirmation_and_explicit_save(
     app.checkbox[0].check().run()
     assert app.success[0].value == "Ready for approval"
     assert not history.check(invoice, invoice.invoice_date)
-    app.button[1].click().run()
+    app.button(key="save").click().run()
     app.run()
-    assert app.button[1].disabled and not app.exception
+    assert app.button(key="save").disabled and not app.exception
     assert app.success and history.get(1).ready
     with pytest.raises(LookupError):
         history.get(2)
@@ -181,8 +181,9 @@ def test_confirmation_and_explicit_save(
     assert not app.checkbox[0].value
     app.checkbox[0].check().run()
     assert not app.success and app.warning[0].value == "Needs review"
-    assert "0007-A" in app.json[1].value
-    app.button[1].click().run()
+    matches = next(t.value for t in app.dataframe if "Match" in t.value)
+    assert matches["Invoice number"].tolist() == ["0007-A"]
+    app.button(key="save").click().run()
     assert not history.get(2).ready
     app.file_uploader[0].clear().run()
     assert "record_id" not in app.session_state
@@ -197,7 +198,7 @@ def test_inconsistent_invoice_stays_in_review(
     app.checkbox[0].check().run()
     assert not app.success and app.warning[0].value == "Needs review"
     assert any("total" in item.value for item in app.text)
-    app.button[1].click().run()
+    app.button(key="save").click().run()
     assert not app.success and not history.get(1).ready
     assert history.get(1).findings[0].code == "missing_total"
 
@@ -211,7 +212,223 @@ def test_database_failure_blocks_readiness(
     app = extracted_app(invoice, monkeypatch)
     app.checkbox[0].check().run()
     assert not app.success and app.warning[0].value == "Needs review"
-    app.button[1].click().run()
+    assert app.button(key="save").disabled
     assert app.error and not app.exception and not app.success
     assert "record_id" not in app.session_state
     assert str(tmp_path) not in app.error[0].value
+
+
+def edit(app: AppTest, name: str, value: str) -> None:
+    version = app.session_state["version"]
+    app.text_input(key=f"{name}_{version}").set_value(value).run()
+    assert not app.exception
+
+
+def test_corrections_and_update(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    app.button(key="save").click().run()
+    edit(app, "total", "27.75")
+    assert not app.success and not app.checkbox[0].value
+    assert any("total_mismatch" in x.value for x in app.text)
+    assert app.button(key="extract").disabled
+    assert app.file_uploader[0].disabled
+    edit(app, "tax", "3.50")
+    edit(app, "invoice_number", "00000098")
+    assert not app.success
+    assert not any("total_mismatch" in x.value for x in app.text)
+    app.checkbox[0].check().run()
+    assert app.success and not app.button(key="save").disabled
+    app.button(key="save").click().run()
+    app.run()
+    assert app.success and app.button(key="save").disabled
+    assert len(history.list_reviews()) == 1
+    review = history.get(1)
+    assert review.extracted == invoice and review.ready
+    assert review.reviewed.invoice_number == "00000098"
+    assert str(review.reviewed.total) == "27.75"
+    app.session_state["section"] = "Review History"
+    app.run()
+    table = next(t.value for t in app.dataframe if "Review status" in t.value)
+    assert table.iloc[0]["Invoice number"] == "00000098"
+    assert table.iloc[0]["Review status"] == "Ready for approval"
+    assert table.iloc[0]["Total"] == "27.75"
+    assert table.iloc[0]["Record ID"] == 1
+
+
+def test_invalid_draft_survives_reruns(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    edit(app, "invoice_date", "2025-02-30")
+    edit(app, "discount", "1,50")
+    app.run()
+    assert not app.checkbox[0].value and not app.success
+    assert app.warning[0].value == "Needs review"
+    assert app.button(key="save").disabled
+    assert app.session_state["draft"]["discount"] == "1,50"
+    assert any("YYYY-MM-DD" in e.value for e in app.error)
+    assert any("decimal" in e.value for e in app.error)
+    assert not history.list_reviews()
+    app.button(key="reset").click().run()
+    assert not app.exception and not app.error
+    assert app.session_state["draft"] == invoice.model_dump(mode="json")
+    assert not app.checkbox[0].value
+    edit(app, "vendor_name", "   ")
+    edit(app, "total", "")
+    assert not app.success and not app.button(key="save").disabled
+    app.button(key="save").click().run()
+    assert history.get(1).reviewed.total is None
+    assert history.get(1).reviewed.vendor_name is None
+    assert not history.get(1).ready
+
+
+def test_identity_edit_and_self_exclusion(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prior = invoice.model_copy(update={"vendor_name": "Synthetic Other"})
+    history.save(prior, prior, True)
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    app.button(key="save").click().run()
+    assert app.success and history.get(2).ready
+    edit(app, "vendor_name", " synthetic OTHER ")
+    assert not app.checkbox[0].value and not app.success
+    table = next(t.value for t in app.dataframe if "Match" in t.value)
+    assert table["Record ID"].tolist() == [1]
+    assert table["Match"].tolist() == ["Exact"]
+    edit(app, "invoice_number", "0008")
+    table = next(t.value for t in app.dataframe if "Match" in t.value)
+    assert table["Match"].tolist() == ["Potential"]
+    edit(app, "vendor_name", invoice.vendor_name)
+    assert not any("Match" in t.value for t in app.dataframe)
+    assert not app.success
+    app.checkbox[0].check().run()
+    app.button(key="save").click().run()
+    assert history.get(2).ready and len(history.list_reviews()) == 2
+
+
+def test_line_edits_and_reset(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    key = app.data_editor[0].key
+    app.session_state[key] = {
+        "edited_rows": {0: {"line_amount": "19.00"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.checkbox[0].value and not app.success
+    assert any("line_mismatch" in t.value for t in app.text)
+    app.run()
+    rows = app.session_state["draft"]["line_items"]
+    assert rows[0]["line_amount"] == "19.00"
+    app.session_state[key] = {
+        "edited_rows": {0: {"line_amount": "15.00"}},
+        "added_rows": [{"description": "Other synthetic item"}],
+        "deleted_rows": [1],
+    }
+    app.run()
+    assert not app.success and not app.exception
+    assert app.session_state["draft"]["line_items"][1]["quantity"] is None
+    assert any("missing_line_value" in t.value for t in app.text)
+    app.button(key="reset").click().run()
+    assert app.session_state["draft"] == invoice.model_dump(mode="json")
+    assert not app.checkbox[0].value and not history.list_reviews()
+
+
+def test_new_line_preserves_decimal_text(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    invoice.line_items = None
+    app = extracted_app(invoice, monkeypatch)
+    key = app.data_editor[0].key
+    row = {
+        "description": "Test item",
+        "quantity": "2.5",
+        "unit_price": "10.00000000000000001",
+        "line_amount": "25.00",
+    }
+    app.session_state[key] = {
+        "edited_rows": {}, "added_rows": [row], "deleted_rows": []
+    }
+    app.run()
+    assert not app.exception and not app.error
+    app.checkbox[0].check().run()
+    assert app.success
+    app.button(key="save").click().run()
+    review = history.get(1)
+    assert review.extracted.line_items is None
+    assert review.reviewed.line_items
+    assert str(review.reviewed.line_items[0].unit_price) == row["unit_price"]
+
+
+def test_edits_and_navigation_do_not_reextract(
+    invoice: Invoice, monkeypatch: pytest.MonkeyPatch, history: Repository
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    extract = Mock(side_effect=ExtractionError("Synthetic service outage"))
+    monkeypatch.setattr("invoiceguard.extraction.extract_invoice", extract)
+    edit(app, "invoice_number", "000000")
+    app.checkbox[0].check().run()
+    app.session_state["section"] = "Review History"
+    app.run()
+    app.session_state["section"] = "Invoice Review"
+    app.run()
+    assert app.session_state["draft"]["invoice_number"] == "000000"
+    assert app.success and app.checkbox[0].value
+    app.button(key="save").click().run()
+    assert history.get(1).reviewed.invoice_number == "000000"
+    assert not app.exception
+    extract.assert_not_called()
+    app.button(key="extract").click().run()
+    app.run()
+    extract.assert_called_once()
+    assert app.session_state["record_id"] == 1
+    assert app.session_state["draft"]["invoice_number"] == "000000"
+
+
+def test_bad_cell_clears_ready_and_blocks_save(
+    invoice: Invoice, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    key = app.data_editor[0].key
+    app.session_state[key] = {
+        "edited_rows": {1: {"unit_price": "5..00"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert app.error and "Line 2" in app.error[0].value
+    assert "Unit price" in app.error[0].value
+    assert app.button(key="save").disabled
+    assert not app.checkbox[0].value and not app.success
+    edit(app, "vendor_name", "Synthetic Oak")
+    assert app.session_state["draft"]["line_items"][1]["unit_price"] == "5..00"
+    app.session_state[key] = {
+        "edited_rows": {1: {"unit_price": "5.00"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.exception and not app.error and not app.success
+    assert not app.button(key="save").disabled
+
+
+def test_match_created_before_save_blocks_approval(
+    invoice: Invoice, history: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    app.checkbox[0].check().run()
+    assert app.success
+    history.save(invoice, invoice, False)
+    app.button(key="save").click().run()
+    assert not app.success and not history.get(2).ready
+    assert history.get(2).findings[0].code == "exact_duplicate"
+    assert len(history.list_reviews()) == 2

@@ -2,7 +2,7 @@
 
 **The Invoice That Almost Got Paid** · SmartDocs take-home challenge
 
-Phase 3 lets a city council accounts clerk review one synthetic PDF, PNG or
+Phase 4 lets a city council accounts clerk review one synthetic PDF, PNG or
 JPEG invoice at a time. Uploads are limited to 10 MB and images to 20
 megapixels. The app checks PDF headers and end markers. The browser viewer
 handles PDF rendering and may report further errors. The app marks uploads
@@ -12,6 +12,27 @@ Every upload starts at **Needs review**. **Ready for approval** requires
 clear deterministic checks, an available history check and the clerk's
 confirmation after comparison with the original. Only a human can authorize
 a payment through the council's separate process. Use synthetic data only.
+
+## Clerk workspace
+
+1. Open **Invoice Review**, upload a synthetic invoice and select
+   **Extract with AI**. Use the PDF viewer or the image preview beside the
+   editor. **Download original** preserves the full file for local inspection.
+2. Correct the fields against the source. Use YYYY-MM-DD and plain decimal
+   text such as `12.50`. Invoice numbers retain leading zeros. Leave blanks
+   for missing data. Press Enter to finish editing a table cell. Add rows
+   at the bottom or select rows to delete them.
+3. Check the edited field list and findings. Each committed edit clears
+   the comparison and runs checks again. Invalid dates and decimal text
+   stay in the draft and block saving until corrected. A missing required
+   value blocks readiness. **Technical details** compares both snapshots.
+4. Compare every field before confirming. **Reset to extraction** discards
+   corrections and clears confirmation. Save or explicitly discard changes
+   to switch documents. Drafts live in the current session and can be lost
+   on reload. Only the extraction buttons initiate Gemini requests.
+5. **Review History** shows the latest saved status and UTC save time for
+   each ID. Use the original session to update a saved record. History is
+   read-only. The workspace assumes one clerk per active document.
 
 ## Review rules
 
@@ -31,7 +52,7 @@ a payment through the council's separate process. Use synthetic data only.
 - **Assumption** — Missing tax, discount and additional charges count as
   zero only in reconciliation. The extracted fields remain null. A missed
   charge can affect the outcome, so inspect each blank. Incomplete line
-  arithmetic blocks reconciliation. Phase 3 has read-only extracted fields.
+  arithmetic blocks reconciliation.
 - Check the clerk comparison box only after comparing every field with the
   original. Both errors and review findings block readiness. A database
   failure also requires review. Replacing or re-extracting a document
@@ -39,10 +60,12 @@ a payment through the council's separate process. Use synthetic data only.
 
 ## Review history and duplicate limits
 
-**Save to review history** takes a snapshot even when review is required.
+**Save review** takes a snapshot even when review is required.
 Each save checks for matches again inside a SQLite write transaction.
-Reruns recheck history and exclude the current saved ID. The button disables
-after saving. A new extraction starts a separate review. The saved
+Reruns recheck history and exclude the current saved ID. **Update review**
+reuses this ID and preserves the extraction. Saving disables the button
+until values or confirmation change. **Extract as new review** deliberately
+starts a separate review. The saved
 confirmation and findings reflect the time of the explicit save.
 
 - An exact match uses vendor and invoice number. A potential match uses
