@@ -1,6 +1,6 @@
 # Source comparison for the successful eight-invoice run
 
-**AI-assisted visual inspection by Codex. Human verification pending.** I rendered each original PDF with Poppler and inspected each PNG, then compared visible values with the archived [validated Gemini output](runs/2026-12-31-214527-utc/verification-results.json) in `cases[].actual`. This is a second check on the answer key comparison. It is neither independent human sign-off nor a rerun of extraction.
+**AI-assisted visual inspection by Codex. Subsequent candidate comparison recorded below.** I rendered each original PDF with Poppler and inspected each PNG, then compared visible values with the archived [validated Gemini output](runs/2026-12-31-214527-utc/verification-results.json) in `cases[].actual`. This is a second check on the answer key comparison. It is neither independent human sign-off nor a rerun of extraction.
 
 I checked the title, vendor, invoice number, issue and due dates, currency, item descriptions, quantities, unit prices, printed line amounts, subtotal, adjustments and total. All eight headings read **Invoice** and all currencies read **USD**. The readable fields agreed with the recorded extractions. **No field corrections were indicated.** Only INV-01 was staged as history for duplicate comparison. All statuses below assume simulated confirmation.
 
@@ -34,7 +34,7 @@ INV-01 and INV-02 were clear and would be ready for approval only after a clerk 
 
 ## ChatGPT-assisted source review
 
-**1 January 2027 IST (India Standard Time). Human clerk verification remains pending.** This separate ChatGPT-assisted review compared the five rendered PDFs and three original PNGs with the successful Gemini JSON and the [separate answer key](../samples/expected.json). The earlier Codex comparison appears above. Both checks concern the same eight extractions.
+**1 January 2027 IST (India Standard Time). Subsequent candidate comparison recorded below.** This separate ChatGPT-assisted review compared the five rendered PDFs and three original PNGs with the successful Gemini JSON and the [separate answer key](../samples/expected.json). The earlier Codex comparison appears above. Both checks concern the same eight extractions.
 
 The supplied [successful JSON](runs/2026-12-31-214527-utc/verification-results.json) has SHA-256 `f094f716bb67eec3c5781d766a3fce5673a8fe0c1d78cf197eda281d99ec8879`. The digest covers the original file bytes, including line endings.
 
@@ -53,11 +53,26 @@ ChatGPT independently recalculated all eight totals from quantities and unit pri
 | INV-07 | 19/19 | 70.00 | 70.00 | 0.00 | Missing invoice number |
 | INV-08 | 19/19 | 51.84 | 51.84 | 0.00 | Early due date |
 
-**No extraction corrections are necessary.** For INV-05, the lines sum to 58.00 and tax adds 4.64. The printed 82.64 is the correct transcription. Keep the mismatch open for investigation. INV-06 omits the number and INV-07 hides it, so neither identifier should be guessed. The earlier simulated confirmation and the human review status are unchanged.
+**No extraction corrections are necessary.** For INV-05, the lines sum to 58.00 and tax adds 4.64. The printed 82.64 is the correct transcription. Keep the mismatch open for investigation. INV-06 omits the number and INV-07 hides it, so neither identifier should be guessed. The earlier simulated confirmation is unchanged; the later candidate attestation appears below.
 
 ## Human comparison
 
-Pending for all eight. Gokul or a designated reviewer should record the reviewer name, date, case, observed difference if any, correction and impact on the findings after comparing the originals and the archived JSON. The simulated flag in the evaluator supplies no evidence of this step.
+**Reviewer:** Gokul Venkat Bonam (candidate). **Date:** 1 January 2027 IST.
+
+The candidate confirmed personally comparing all eight original invoices against Gemini's extracted values, with no corrections required. This is a candidate-reported human comparison; it was not independently observed by ChatGPT. The archived live-run confirmation remains simulated. The AI-assisted comparisons above are unchanged.
+
+| Case | Candidate-reported discrepancies | Correction | Rule impact |
+|---|---|---|---|
+| INV-01 | None | None | Clear under the evaluation history |
+| INV-02 | None | None | Clear |
+| INV-03 | None | None | Exact duplicate remains |
+| INV-04 | None | None | Potential duplicate remains |
+| INV-05 | None in extraction | None | Printed USD 82.64 vs calculated USD 62.64; total mismatch remains |
+| INV-06 | None | None | Missing number remains |
+| INV-07 | None | None | Obscured number remains null |
+| INV-08 | None | None | Early due date remains |
+
+The finding column restates the recorded evaluator outcome, not a newly executed rule run. No genuine extraction mistake occurred in the successful eight-document run, and no payment was approved or executed.
 
 
 ## Earlier attempts
