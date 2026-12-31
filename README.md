@@ -44,7 +44,7 @@ The configured default is `gemini-2.5-flash`. Set `GEMINI_MODEL` before starting
 
 Confirm only after checking the document. Use **Save review** to retain a checked invoice, including one needing investigation. **Update review** keeps the ID and original extraction. **Review History** shows the last saved status. Reloading can lose unsaved corrections. To try an exact match, save INV-01 first, then review [INV-03](samples/invoices/INV-03.png).
 
-**Deployment instructions for Streamlit Community Cloud.** Once the intended files are in an accessible GitHub repository, select the repository and branch in Community Cloud, set the entry point to `app.py` and select Python 3.13. In Advanced settings, enter `GEMINI_API_KEY` and optional `GEMINI_MODEL` as top-level secrets. Launch the app and check preview and extraction with synthetic files. Deployment remains unverified.
+**Deployment instructions for Streamlit Community Cloud.** Once the intended files are in an accessible GitHub repository, select the repository and branch in Community Cloud, set the entry point to `app.py` and select Python 3.13. In Advanced settings, enter `GEMINI_API_KEY` and optional `GEMINI_MODEL` as top-level secrets. Launch the app and check preview and extraction with synthetic files. The [hosted prototype](https://invoiceguard-1.streamlit.app/) was opened in Brave on 1 January 2027 IST; the review workspace and saved history were visible. The candidate's recorded demo shows extraction and review. A fresh anonymous end-to-end extraction was not independently repeated during final submission preparation.
 
 Hosted SQLite can be shared across users and disappear on restart or redeployment. The app has no user isolation or complete payment history. Check the authoritative ledger before acting.
 
@@ -69,7 +69,7 @@ To regenerate the samples, install the generation-only dependency and run
 
 **Recorded live result** — On 31 December 2026 at 21:45:27 UTC, `gemini-2.5-flash` returned **8/8 usable extractions in 21.8689 seconds**. All eight validated invoices matched the separately authored answer key exactly, including line order, decimal text and nulls. The runner reported **zero field discrepancies**. Findings and simulated review outcomes matched in **8/8 cases on ground truth** and **8/8 on the extracted values**.
 
-The run covered eight synthetic documents, including repeated invoice data. Confirmation was simulated. The [Codex visual inspection](docs/visual-comparison.md) and a [separate ChatGPT-assisted source review](docs/visual-comparison.md#chatgpt-assisted-source-review) examined the same recorded outputs. On 1 January 2027 IST, ChatGPT compared the originals, JSON and answer key. All 164 scalar fields including nulls matched. It recalculated all eight totals and confirmed the printed discrepancy on INV-05. No extraction correction was needed. **Human clerk verification is pending.** This small run cannot establish production accuracy.
+The run covered eight synthetic documents, including repeated invoice data. Confirmation was simulated. The [Codex visual inspection](docs/visual-comparison.md) and a [separate ChatGPT-assisted source review](docs/visual-comparison.md#chatgpt-assisted-source-review) examined the same recorded outputs. On 1 January 2027 IST, ChatGPT compared the originals, JSON and answer key. All 164 scalar fields including nulls matched. It recalculated all eight totals and confirmed the printed discrepancy on INV-05. No extraction correction was needed. **Candidate comparison completed:** on 1 January 2027 IST, Gokul Venkat Bonam reported personally comparing all eight originals with Gemini’s extracted values and finding no corrections. This is a separate candidate attestation, not an automated test result. This small run cannot establish production accuracy.
 
 [Original run JSON](docs/runs/2026-12-31-214527-utc/verification-results.json) · [Original run log](docs/runs/2026-12-31-214527-utc/verification-log.md) · [Verification history and limitations](docs/verification-log.md)
 
@@ -87,16 +87,16 @@ The offline command above checks rules locally. The optional command below sends
 
 I used Codex for implementation, test design, troubleshooting and documentation. At runtime, Gemini reads visible fields. The application runs the rules and the clerk checks the original. [AI usage and evidence](docs/ai-usage.md)
 
-**Relevant AI transcripts** — [TODO: add verified, redacted transcript links.]
+**Relevant AI transcripts** — [Redacted transcript excerpts](docs/ai-transcript-excerpts.md) from the mentoring conversation and candidate-shared Codex reports.
 
-**Actual hours spent** — [TODO: insert verified hours.]
+**Actual hours spent** — approximately **6 hours**, candidate estimate for implementation, testing, troubleshooting and demo.
 
 ## What I'd do next with more time
 
-1. Have a clerk compare all eight originals with the stored values. Then test unfamiliar layouts, handwriting and multi-page invoices. Record genuine extraction mistakes and any change in findings.
+1. Have an independent council clerk repeat the candidate's comparison. Test unfamiliar layouts, handwriting and multi-page invoices; record genuine extraction mistakes and changes in findings.
 2. Confirm the council's rounding and reissue policies. Test them against supplier IDs and the actual ledger interface.
 3. Agree on retention and external processing before introducing real data. Add authenticated access, durable storage and a versioned review trail.
 
-## Demo: <link to a 3–5 minute video>
+## Demo: [3-minute walkthrough](https://drive.google.com/file/d/1JaBmqgwaF6vMox6va08wQVZ10ACUUJNN/view?usp=drivesdk)
 
-[TODO: replace the placeholder above with the verified demo URL.]
+The candidate confirmed playback and narration alignment. The recording demonstrates extraction, review, total mismatch, duplicate detection and saved history. [Hosted prototype](https://invoiceguard-1.streamlit.app/).
