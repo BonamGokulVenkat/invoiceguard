@@ -193,21 +193,33 @@ class Repository:
         with closing(sqlite3.connect(self.path)) as db:
             return self._read(db, record_id)
 
-    @staticmethod
-    def _read(db: sqlite3.Connection, record_id: int) -> Review:
+    def list_reviews(self) -> list[Review]:
+        """Return the latest saved snapshot of each review, newest first."""
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute(
+                "SELECT id, extracted, reviewed, findings, confirmed, "
+                "checked_at FROM reviews ORDER BY checked_at DESC, id DESC"
+            )
+            return [self._from_row(row) for row in rows]
+
+    @classmethod
+    def _read(cls, db: sqlite3.Connection, record_id: int) -> Review:
         row = db.execute(
-            "SELECT extracted, reviewed, findings, confirmed, checked_at "
+            "SELECT id, extracted, reviewed, findings, confirmed, checked_at "
             "FROM reviews WHERE id = ?", (record_id,)
         ).fetchone()
         if row is None:
             raise LookupError("Unknown review ID")
+        return cls._from_row(row)
+
+    @staticmethod
+    def _from_row(row: tuple) -> Review:
+        record_id, extracted, reviewed, findings, confirmed, checked_at = row
         return Review(
             record_id=record_id,
-            extracted=Invoice.model_validate_json(row[0]),
-            reviewed=Invoice.model_validate_json(row[1]),
-            findings=[
-                Finding.model_validate(item) for item in json.loads(row[2])
-            ],
-            confirmed=bool(row[3]),
-            checked_at=datetime.fromisoformat(row[4]),
+            extracted=Invoice.model_validate_json(extracted),
+            reviewed=Invoice.model_validate_json(reviewed),
+            findings=[Finding.model_validate(f) for f in json.loads(findings)],
+            confirmed=bool(confirmed),
+            checked_at=datetime.fromisoformat(checked_at),
         )
