@@ -432,3 +432,48 @@ def test_match_created_before_save_blocks_approval(
     assert not app.success and not history.get(2).ready
     assert history.get(2).findings[0].code == "exact_duplicate"
     assert len(history.list_reviews()) == 2
+
+
+@pytest.mark.parametrize("size", [(720, 5400), (720, 960), (160, 240)])
+def test_preview_modes_keep_original(
+    size: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    buffer = BytesIO()
+    Image.new("RGB", size, "white").save(buffer, format="PNG")
+    original = buffer.getvalue()
+    display = Mock()
+    download = Mock()
+    monkeypatch.setattr("streamlit.image", display)
+    monkeypatch.setattr("streamlit.download_button", download)
+    app = AppTest.from_file("../app.py", default_timeout=15).run()
+    app.file_uploader[0].upload("sample.png", original, "image/png").run()
+    assert not app.exception
+    assert app.segmented_control[0].value == "Fit page"
+    page_size = display.call_args.args[0].size
+    width, height = page_size
+    assert height == min(570, size[1])
+    assert width == pytest.approx(size[0] * height / size[1], abs=1)
+    app.segmented_control[0].select("Fit width").run()
+    assert not app.exception
+    assert display.call_args.args[0].size == size
+    assert display.call_args.kwargs["width"] == "content"
+    assert download.call_args.kwargs["data"] == original
+    app.segmented_control[0].select("Fit page").run()
+    assert display.call_args.args[0].size == page_size
+
+
+def test_preview_switch_keeps_draft_and_confirmation(
+    invoice: Invoice, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = extracted_app(invoice, monkeypatch)
+    calls = Mock()
+    monkeypatch.setattr("invoiceguard.extraction.extract_invoice", calls)
+    edit(app, "invoice_number", "001204")
+    app.checkbox[0].check().run()
+    app.segmented_control[0].select("Fit width").run()
+    assert not app.exception
+    assert app.session_state["draft"]["invoice_number"] == "001204"
+    assert app.session_state["result"] == invoice
+    assert app.checkbox[0].value and app.success
+    calls.assert_not_called()

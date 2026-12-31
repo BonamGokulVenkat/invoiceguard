@@ -6,6 +6,7 @@ from typing import Any
 
 import pandas as pd
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from invoiceguard import repository
 from invoiceguard.models import Invoice
@@ -23,6 +24,8 @@ from invoiceguard.validation import (
     ready_for_approval,
     validate_invoice,
 )
+
+PANEL_HEIGHT = 610
 
 
 def restart_editor() -> None:
@@ -49,11 +52,9 @@ def edit_fields(original: dict[str, Any]) -> dict[str, Any]:
     """Always use the same baseline for Streamlit's cumulative table edits."""
     version = st.session_state.get("version", 0)
     draft = original.copy()
-    st.caption("Dates use YYYY-MM-DD. Leave unavailable values blank.")
-    for heading, group in ((None, HEADERS), ("Totals", AMOUNTS)):
-        if heading:
-            st.markdown(f"#### {heading}")
-        columns = st.columns(2)
+    fields, totals, lines = st.tabs(["Invoice fields", "Totals", "Line items"])
+    for tab, group in ((fields, HEADERS), (totals, AMOUNTS)):
+        columns = tab.columns(2)
         for index, (field, label) in enumerate(group.items()):
             with columns[index % 2]:
                 value = st.text_input(
@@ -63,20 +64,20 @@ def edit_fields(original: dict[str, Any]) -> dict[str, Any]:
                     placeholder=(
                         "YYYY-MM-DD" if field.endswith("_date") else None
                     ),
+                    help="YYYY-MM-DD" if field.endswith("_date") else None,
                     on_change=mark_edit,
                     live=True,
                 )
                 draft[field] = blank_to_none(value)
 
-    st.markdown("#### Line items")
-    st.caption(
+    lines.caption(
         "Use decimal text such as 12.50. Press Enter to finish a cell. "
         "Use the last row to add an item or select rows to delete them."
     )
     source = original["line_items"] or []
     # Specify string columns even for an empty or entirely null extraction.
     table = pd.DataFrame(source, columns=list(COLUMNS), dtype="string")
-    edited = st.data_editor(
+    edited = lines.data_editor(
         table,
         key=f"lines_{version}",
         column_config={
@@ -86,6 +87,7 @@ def edit_fields(original: dict[str, Any]) -> dict[str, Any]:
             for name, label in COLUMNS.items()
         },
         num_rows="dynamic",
+        height=230,
         hide_index=True,
         width="stretch",
         on_change=mark_edit,
@@ -132,12 +134,12 @@ def show_findings(findings: list[Finding]) -> None:
         )
 
 
-def show_review(extracted: Invoice) -> None:
+def show_review(extracted: Invoice, status: DeltaGenerator) -> None:
     state = st.session_state
     original = extracted.model_dump(mode="json")
-    status = st.container()
-    with st.container(height=610, border=False, key="invoice_fields"):
+    with st.container(height=PANEL_HEIGHT, border=False, key="invoice_fields"):
         draft = edit_fields(original)
+        actions = st.container()
     if state.get("draft") != draft:
         state.compared = False
         state.draft = draft
@@ -161,13 +163,8 @@ def show_review(extracted: Invoice) -> None:
             findings = validate_invoice(invoice, today)
             st.error("History unavailable. Check database access and retry.")
 
-    st.divider()
-    st.subheader("Clerk review")
-    st.caption(
-        "Check every blank. Reconciliation treats missing tax, additional "
-        "charges and discount as zero only for the calculation."
-    )
-    confirmed = st.checkbox(
+    actions.divider()
+    confirmed = actions.checkbox(
         "I compared all fields with the original document.", key="compared"
     )
     saved = record_id is not None
@@ -180,7 +177,7 @@ def show_review(extracted: Invoice) -> None:
         # The uploader and extraction button are above the comparison box.
         state.dirty = dirty
         st.rerun()
-    save_col, reset_col = st.columns(2)
+    save_col, reset_col = actions.columns(2)
     save = save_col.button(
         "Update review" if saved else "Save review",
         key="save",
@@ -220,13 +217,18 @@ def show_review(extracted: Invoice) -> None:
             ))
         elif changed:
             st.caption("Unsaved changes")
-        for error in errors:
-            st.error(error)
-        if errors:
-            st.caption("Correct these inputs to resume checks and saving.")
-        show_findings(findings)
         if not errors and not findings and available and not confirmed:
-            st.caption("Checks passed. Compare the values and confirm below.")
+            st.caption("Checks passed. Compare and confirm below.")
+
+    for error in errors:
+        st.error(error)
+    if errors:
+        st.caption("Correct these inputs to resume checks and saving.")
+    show_findings(findings)
+    actions.caption(
+        "Check every blank. Reconciliation treats missing tax, additional "
+        "charges and discount as zero only for the calculation."
+    )
 
     with st.expander("Technical details"):
         st.write("Original extraction")
