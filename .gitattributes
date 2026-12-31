@@ -5,3 +5,9 @@
 *.txt text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
+
+# Preserve binary document and image fixtures
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
